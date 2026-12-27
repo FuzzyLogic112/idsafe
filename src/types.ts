@@ -30,9 +30,9 @@ export type RedactionStyle = 'frosted' | 'mosaic' | 'solid';
 
 export interface RedactionBox {
   id: string;
-  /** Normalized 0..1 relative to image width */
+  /** Normalized 0..1 relative to rotated+cropped image width */
   x: number;
-  /** Normalized 0..1 relative to image height */
+  /** Normalized 0..1 relative to rotated+cropped image height */
   y: number;
   /** Normalized 0..1 width */
   w: number;
@@ -42,6 +42,16 @@ export interface RedactionBox {
   strength: number;
   label: string;
 }
+
+export interface DocCropRect {
+  /** Normalized 0..1 relative to rotated image */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export type DocRotation = 0 | 90 | 180 | 270;
 
 export type WatermarkPattern = 'diagonal' | 'cross' | 'grid' | 'border';
 
@@ -69,19 +79,28 @@ export type CompressSpecId =
   | 'cn-driver'
   | 'custom';
 
+export type ExportImageFormat = 'image/jpeg' | 'image/webp' | 'image/png';
+
 export interface CompressConfig {
   enabled: boolean;
   targetKb: number;
-  format: 'image/jpeg' | 'image/webp';
+  format: ExportImageFormat;
   specId: CompressSpecId;
   customWidth: number;
   customHeight: number;
 }
 
-export type A4LayoutMode = 'id-pair' | 'single-card' | 'grid-2x2';
+export type A4LayoutMode = 'id-pair' | 'single-card' | 'grid-2x2' | 'full-page';
+
+export type A4CardPhysicalSpec =
+  | 'id1-85x54'
+  | 'driver-88x60'
+  | 'passport-125x88';
 
 export interface A4Config {
   layout: A4LayoutMode;
+  cardSpec: A4CardPhysicalSpec;
+  autoRotatePortrait: boolean;
   grayscalePhotocopy: boolean;
   showCutGuides: boolean;
   showFooterNote: boolean;
@@ -99,6 +118,8 @@ export interface DocItem {
   mimeType: string;
   width: number;
   height: number;
+  rotation: DocRotation;
+  crop: DocCropRect | null;
   exifFindings: ExifFinding[];
   redactions: RedactionBox[];
   isDemo?: boolean;

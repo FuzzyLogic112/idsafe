@@ -41,13 +41,16 @@ import {
   exportCleanImage,
   loadHtmlImage,
   renderDocForPdfBytes,
+  renderFooterNotePngBytes,
 } from './core/renderPipeline';
 import type {
   A4Config,
   CompressConfig,
   CompressSpecId,
+  DocCropRect,
   DocItem,
   DocRole,
+  DocRotation,
   RedactionBox,
   RedactionStyle,
   ThemePresetId,
@@ -106,7 +109,9 @@ export function App() {
   // Live Real Export Estimation & Busy State
   const [estimatedOutputKb, setEstimatedOutputKb] = useState(0);
   const [estimatedQualityPct, setEstimatedQualityPct] = useState(92);
+  const [estimatedHitTarget, setEstimatedHitTarget] = useState(true);
   const [exportingImage, setExportingImage] = useState(false);
+  const [exportingBatch, setExportingBatch] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
 
   const activeThemeMeta = useMemo(
@@ -132,7 +137,6 @@ export function App() {
     }
   }, [themePreset, customAccent]);
 
-  // Load crisp fictional sample on first mount so users can experience all 5 engines immediately
   const loadDemoSamples = useCallback((notify = true) => {
     const demoDocs = createFictionalDemoPair();
     setDocs(demoDocs);
@@ -155,7 +159,9 @@ export function App() {
 
   // Handle real local files from react-dropzone or Ctrl+V clipboard paste
   const importLocalFiles = useCallback(async (files: File[]) => {
-    const imageFiles = files.filter((f) => f.type.startsWith('image/'));
+    const imageFiles = files.filter(
+      (f) => f.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(f.name)
+    );
     if (imageFiles.length === 0) {
       toast.error('请拖入 JPG、PNG 或 WebP 格式的图片文件');
       return;
@@ -163,13 +169,12 @@ export function App() {
 
     const imported: DocItem[] = [];
     let totalHighRisk = 0;
+    let skippedCount = 0;
 
-    for (let i = 0; i < imageFiles.length; i += 1) {
-      const file = imageFiles[i];
+    for (const file of imageFiles) {
       try {
         const buffer = await file.arrayBuffer();
         const findings = await inspectImageExif(buffer);
-        totalHighRisk += findings.filter((f) => f.severity === 'high').length;
 
         const dataUrl = await new Promise<string>((resolve, reject) => {
           const reader = new FileReader();
@@ -179,46 +184,69 @@ export function App() {
         });
 
         const img = await loadHtmlImage(dataUrl);
-        const role: DocRole = i === 0 ? 'front' : i === 1 ? 'back' : 'page';
+        totalHighRisk += findings.filter((f) => f.severity === 'high').length;
+
+        // Assign role by SUCCESSFUL imported index (never affected by skipped corrupt files!)
+        const validIndex = imported.length;
+        const role: DocRole = validIndex === 0 ? 'front' : validIndex === 1 ? 'back' : 'page';
 
         imported.push({
-          id: `doc-${Date.now().toString(36)}-${i}-${Math.random().toString(36).slice(2, 5)}`,
-          name: file.name || `粘贴图片-${i + 1}.png`,
+          id: `doc-${Date.now().toString(36)}-${validIndex}-${Math.random().toString(36).slice(2, 5)}`,
+          name: file.name || `粘贴图片-${validIndex + 1}.png`,
           role,
           originalUrl: dataUrl,
           originalBytes: file.size,
-          mimeType: file.type || 'image/jpeg',
+          mimeType: file.type || (file.name.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg'),
           width: img.naturalWidth || 1000,
           height: img.naturalHeight || 640,
+          rotation: 0,
+          crop: null,
           exifFindings: findings,
           redactions: [],
           isDemo: false,
         });
       } catch {
-        toast.error(`无法读取 ${file.name}，已跳过`);
+        skippedCount += 1;
+        toast.error(`无法解码 ${file.name}（文件可能已损坏或非有效图片），已自动跳过`);
       }
     }
 
     if (imported.length === 0) return;
 
     setDocs((prev) => {
-      // Replace demo placeholder automatically when user drops real photos
       const onlyDemo = prev.length > 0 && prev.every((d) => d.isDemo);
-      const next = onlyDemo ? imported : [...prev, ...imported];
-      return next;
+      if (onlyDemo || prev.length === 0) {
+        return imported;
+      }
+      // Appending to existing real docs: label newly appended items cleanly
+      const baseCount = prev.length;
+      const adjusted = imported.map((doc, idx) => ({
+        ...doc,
+        role:
+          baseCount + idx === 0
+            ? ('front' as DocRole)
+            : baseCount + idx === 1
+              ? ('back' as DocRole)
+              : ('page' as DocRole),
+      }));
+      return [...prev, ...adjusted];
     });
     setActiveDocId(imported[0].id);
 
+    const skippedNote = skippedCount > 0 ? `（已跳过 ${skippedCount} 个损坏文件）` : '';
     if (totalHighRisk > 0) {
-      toast.warning(`已本机导入 ${imported.length} 张图片，检出 ${totalHighRisk} 项高危 GPS/硬件隐私`, {
-        description: '导出时将自动经像素重编码彻底剥离，确保 0 残留',
-      });
+      toast.warning(
+        `已本机导入 ${imported.length} 张图片${skippedNote}，检出 ${totalHighRisk} 项高危 GPS/硬件/备注隐私`,
+        {
+          description: '导出时将自动经像素重编码彻底剥离，确保 0 残留',
+        }
+      );
     } else {
-      toast.success(`已本机导入 ${imported.length} 张图片（未联网上传）`);
+      toast.success(`已本机导入 ${imported.length} 张图片${skippedNote}（未联网上传）`);
     }
   }, []);
 
-  // Global clipboard image paste support
+  // Global clipboard image paste support + Ctrl+Z undo in Redact tab
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
       if (isScreenLocked) return;
@@ -231,14 +259,38 @@ export function App() {
         void importLocalFiles(files);
       }
     };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        !isScreenLocked &&
+        activeTab === 'redact' &&
+        (e.metaKey || e.ctrlKey) &&
+        e.key.toLowerCase() === 'z'
+      ) {
+        const tag = (e.target as HTMLElement | null)?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+        e.preventDefault();
+        setDocs((prev) =>
+          prev.map((d) =>
+            d.id === activeDoc?.id && d.redactions.length > 0
+              ? { ...d, redactions: d.redactions.slice(0, -1) }
+              : d
+          )
+        );
+      }
+    };
     window.addEventListener('paste', onPaste);
-    return () => window.removeEventListener('paste', onPaste);
-  }, [importLocalFiles, isScreenLocked]);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('paste', onPaste);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [importLocalFiles, isScreenLocked, activeTab, activeDoc?.id]);
 
-  // Real-time background local size calculation so @number-flow/react shows exact real KB
+  // Debounced real local size calculation (fast even on 12MP–48MP smartphone photos!)
   useEffect(() => {
     if (!activeDoc) {
       setEstimatedOutputKb(0);
+      setEstimatedHitTarget(true);
       return;
     }
     let cancelled = false;
@@ -248,11 +300,12 @@ export function App() {
         if (!cancelled) {
           setEstimatedOutputKb(Number((res.bytes / 1024).toFixed(1)));
           setEstimatedQualityPct(Math.round(res.quality * 100));
+          setEstimatedHitTarget(res.hitTarget);
         }
       } catch {
-        // ignore transient errors
+        // ignore transient estimation errors
       }
-    }, 180);
+    }, 240);
 
     return () => {
       cancelled = true;
@@ -275,6 +328,24 @@ export function App() {
     toast.success(`已切换「${preset.title}」防盗水印模板`);
   }, []);
 
+  const handleRotateDoc = useCallback((docId: string) => {
+    setDocs((prev) =>
+      prev.map((d) => {
+        if (d.id !== docId) return d;
+        const nextRot = (((d.rotation ?? 0) + 90) % 360) as DocRotation;
+        return { ...d, rotation: nextRot, crop: null };
+      })
+    );
+    toast.info('已顺时针旋转 90°');
+  }, []);
+
+  const handleSetDocCrop = useCallback((docId: string, crop: DocCropRect | null) => {
+    setDocs((prev) =>
+      prev.map((d) => (d.id === docId ? { ...d, crop } : d))
+    );
+    toast.success(crop ? '已裁切聚焦证件边缘（非破坏性，随时可复原）' : '已复原完整原图画面');
+  }, []);
+
   const handleAddRedaction = useCallback(
     (box: RedactionBox) => {
       if (!activeDoc) return;
@@ -287,6 +358,16 @@ export function App() {
     },
     [activeDoc]
   );
+
+  const handleUndoRedaction = useCallback(() => {
+    if (!activeDoc || activeDoc.redactions.length === 0) return;
+    setDocs((prev) =>
+      prev.map((d) =>
+        d.id === activeDoc.id ? { ...d, redactions: d.redactions.slice(0, -1) } : d
+      )
+    );
+    toast.info('已撤销最后一个打码区域');
+  }, [activeDoc]);
 
   const handleRemoveRedaction = useCallback(
     (boxId: string) => {
@@ -332,13 +413,16 @@ export function App() {
     [activeDoc, redactionStyle, redactionStrength, handleAddRedaction]
   );
 
+  const formatExt = (fmt: CompressConfig['format']) =>
+    fmt === 'image/png' ? 'png' : fmt === 'image/webp' ? 'webp' : 'jpg';
+
   const handleExportImage = useCallback(async () => {
     if (!activeDoc) return;
     setExportingImage(true);
     try {
       const output = await exportCleanImage(activeDoc, watermark, compress);
       const exifCheck = await verifyOutputZeroExif(output.blob);
-      const ext = compress.format === 'image/webp' ? 'webp' : 'jpg';
+      const ext = formatExt(compress.format);
       const baseName = activeDoc.name.replace(/\.[^.]+$/, '');
       const filename = `${baseName}-证照盾纯净版.${ext}`;
       const status = await saveMultiPlatformFile(output.blob, filename, '保存证照盾纯净图片');
@@ -350,9 +434,18 @@ export function App() {
           )
         );
         const kb = (output.bytes / 1024).toFixed(1);
-        toast.success(`纯净图片已导出（${kb} KB · 0 EXIF 残留）`, {
-          description: `尺寸 ${output.width}×${output.height} · 编码质量 ${Math.round(output.quality * 100)}% · 复检剩余元数据 ${exifCheck.remainingCount} 项`,
-        });
+        const qualityLabel =
+          compress.format === 'image/png' ? 'PNG 无损' : `质量 ${Math.round(output.quality * 100)}%`;
+
+        if (compress.enabled && !output.hitTarget) {
+          toast.warning(`已导出纯净图片（${kb} KB · 略超 ${compress.targetKb} KB 目标）`, {
+            description: `尺寸 ${output.width}×${output.height} · ${qualityLabel} · 复检剩余元数据 ${exifCheck.remainingCount} 项`,
+          });
+        } else {
+          toast.success(`纯净图片已导出（${kb} KB · 0 EXIF 残留）`, {
+            description: `尺寸 ${output.width}×${output.height} · ${qualityLabel} · 复检剩余元数据 ${exifCheck.remainingCount} 项`,
+          });
+        }
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : '导出图片失败');
@@ -360,6 +453,39 @@ export function App() {
       setExportingImage(false);
     }
   }, [activeDoc, watermark, compress]);
+
+  const handleExportBatchImages = useCallback(async () => {
+    if (docs.length === 0) return;
+    setExportingBatch(true);
+    let exportedCount = 0;
+    try {
+      const ext = formatExt(compress.format);
+      for (let i = 0; i < docs.length; i += 1) {
+        const doc = docs[i];
+        const output = await exportCleanImage(doc, watermark, compress);
+        const exifCheck = await verifyOutputZeroExif(output.blob);
+        const baseName = doc.name.replace(/\.[^.]+$/, '');
+        const filename = `${String(i + 1).padStart(2, '0')}-${baseName}-证照盾纯净版.${ext}`;
+        const status = await saveMultiPlatformFile(output.blob, filename, `保存第 ${i + 1} 页净图`);
+        if (status === 'cancelled') break;
+        exportedCount += 1;
+        setDocs((prev) =>
+          prev.map((d) =>
+            d.id === doc.id ? { ...d, exifStrippedVerified: exifCheck.clean } : d
+          )
+        );
+        // Small gap so browsers do not throttle rapid sequential downloads
+        await new Promise((r) => window.setTimeout(r, 180));
+      }
+      if (exportedCount > 0) {
+        toast.success(`批量导出完成：已输出 ${exportedCount} 页纯净图片（0 EXIF / 0 GPS）`);
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '批量导出中断');
+    } finally {
+      setExportingBatch(false);
+    }
+  }, [docs, watermark, compress]);
 
   const handleExportPdf = useCallback(async () => {
     if (docs.length === 0) return;
@@ -371,7 +497,10 @@ export function App() {
           await renderDocForPdfBytes(doc, watermark, a4Config.grayscalePhotocopy)
         );
       }
-      const pdfBytes = await generateA4PdfBytes(pdfImages, a4Config);
+      const footerPng = a4Config.showFooterNote
+        ? await renderFooterNotePngBytes(a4Config.footerText)
+        : null;
+      const pdfBytes = await generateA4PdfBytes(pdfImages, a4Config, footerPng);
       const blob = new Blob([pdfBytes as BlobPart], { type: 'application/pdf' });
       const stamp = new Date().toISOString().slice(0, 10);
       const status = await saveMultiPlatformFile(
@@ -381,7 +510,7 @@ export function App() {
       );
       if (status !== 'cancelled') {
         toast.success(`1:1 A4 打印 PDF 已导出（${(pdfBytes.byteLength / 1024).toFixed(1)} KB）`, {
-          description: '打印时请选择「100% 实际大小」，身份证即为精确 85.6 × 54.0 mm',
+          description: '打印时请选择「100% 实际大小」，物理尺寸分毫不差且不含个人元数据',
         });
       }
     } catch (err) {
@@ -472,7 +601,7 @@ export function App() {
                 </span>
               </div>
               <p className="hidden text-[11.5px] text-[var(--ink-3)] sm:block">
-                防盗水印 · EXIF/GPS 隐私清零 · 局部打码 · 1:1 A4 拼版 · 目标 KB 精确压缩
+                防盗水印 · 旋转裁边 · EXIF/GPS 隐私清零 · 局部打码 · 1:1 A4 拼版 · 目标 KB 精确压缩
               </p>
             </div>
           </div>
@@ -513,7 +642,6 @@ export function App() {
 
         {/* ================= SEGMENTED CONTROL + COMPACT METRICS RIBBON ================= */}
         <div className="mt-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          {/* Apple Sliding Frosted Segmented Control */}
           <nav
             aria-label="核心功能切换"
             className="ice-surface inline-flex items-center gap-1 overflow-x-auto rounded-full p-1.5"
@@ -570,7 +698,13 @@ export function App() {
             <div className="ice-surface flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs">
               <span className="text-[var(--ink-3)]">导出预估</span>
               <span className="font-bold tabular-nums text-[var(--ink-1)]">
-                <NumberFlow value={estimatedOutputKb} format={{ maximumFractionDigits: 1 }} /> KB
+                {activeDoc ? (
+                  <>
+                    <NumberFlow value={estimatedOutputKb} format={{ maximumFractionDigits: 1 }} /> KB
+                  </>
+                ) : (
+                  '--'
+                )}
               </span>
             </div>
 
@@ -636,8 +770,11 @@ export function App() {
                 a4Config={a4Config}
                 redactionStyle={redactionStyle}
                 redactionStrength={redactionStrength}
+                preserveAlphaPreview={compress.format === 'image/png' || compress.format === 'image/webp'}
                 onAddRedaction={handleAddRedaction}
                 onRemoveRedaction={handleRemoveRedaction}
+                onRotateDoc={handleRotateDoc}
+                onSetDocCrop={handleSetDocCrop}
               />
             )}
 
@@ -666,7 +803,9 @@ export function App() {
             redactionStrength={redactionStrength}
             estimatedOutputKb={estimatedOutputKb}
             estimatedQualityPct={estimatedQualityPct}
+            estimatedHitTarget={estimatedHitTarget}
             exportingImage={exportingImage}
+            exportingBatch={exportingBatch}
             exportingPdf={exportingPdf}
             onWatermarkChange={(patch) =>
               setWatermark((prev) => ({ ...prev, ...patch }))
@@ -679,6 +818,7 @@ export function App() {
             onRedactionStyleChange={setRedactionStyle}
             onRedactionStrengthChange={setRedactionStrength}
             onQuickRedact={handleQuickRedact}
+            onUndoRedaction={handleUndoRedaction}
             onRemoveRedaction={handleRemoveRedaction}
             onClearRedactions={() => {
               if (!activeDoc) return;
@@ -688,6 +828,7 @@ export function App() {
               toast.info('已清除当前页全部打码区域');
             }}
             onExportImage={() => void handleExportImage()}
+            onExportBatchImages={() => void handleExportBatchImages()}
             onExportPdf={() => void handleExportPdf()}
             onOpenVaultExport={() => {
               setPinModalMode('vault-export');
@@ -738,8 +879,14 @@ export function App() {
           setActiveLockPin(null);
         }}
         onRestoreVault={(payload) => {
-          setDocs(payload.docs);
-          setActiveDocId(payload.docs[0]?.id ?? null);
+          // Backwards-compatible restoration for v1.0 .idsafe bundles lacking rotation/crop fields
+          const normalized = payload.docs.map((d) => ({
+            ...d,
+            rotation: (d.rotation ?? 0) as DocRotation,
+            crop: d.crop ?? null,
+          }));
+          setDocs(normalized);
+          setActiveDocId(normalized[0]?.id ?? null);
           if (payload.watermark) setWatermark(payload.watermark);
         }}
       />

@@ -49,7 +49,6 @@ export function computeTargetDimensions(
       ? Math.max(64, Math.min(4096, Math.round(customHeight || safeSrcH)))
       : (spec?.height ?? safeSrcH);
 
-  // Center cover crop preserving target aspect ratio without distortion
   const srcRatio = safeSrcW / safeSrcH;
   const dstRatio = targetW / targetH;
 
@@ -85,7 +84,6 @@ export async function solveTargetQuality<T>(
   const maxQ = options.maxQuality ?? 0.94;
   const maxIter = options.maxIterations ?? 8;
 
-  // Fast check at max quality first
   const highAttempt = await encodeAtQuality(maxQ);
   if (highAttempt.bytes <= targetBytes) {
     return {
@@ -149,7 +147,10 @@ export async function solveTargetQuality<T>(
     };
   }
 
-  const chosen = lowAttempt.bytes < smallestSeen.bytes ? { ...lowAttempt, quality: minQ } : smallestSeen;
+  const chosen =
+    lowAttempt.bytes < smallestSeen.bytes
+      ? { ...lowAttempt, quality: minQ }
+      : smallestSeen;
   return {
     payload: chosen.payload,
     bytes: chosen.bytes,
@@ -159,7 +160,11 @@ export async function solveTargetQuality<T>(
   };
 }
 
-function canvasToBlob(canvas: HTMLCanvasElement, mime: string, quality: number): Promise<Blob> {
+function canvasToBlob(
+  canvas: HTMLCanvasElement,
+  mime: string,
+  quality?: number
+): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob(
       (blob) => {
@@ -193,14 +198,21 @@ export async function compressCanvasToTargetKb(
     config.customHeight
   );
 
+  const mime = config.format;
+  const preserveAlpha = mime === 'image/png' || mime === 'image/webp';
+
   const renderScaled = (scaleFactor: number): HTMLCanvasElement => {
     const out = document.createElement('canvas');
     out.width = Math.max(64, Math.round(dims.width * scaleFactor));
     out.height = Math.max(64, Math.round(dims.height * scaleFactor));
     const ctx = out.getContext('2d');
     if (ctx) {
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, out.width, out.height);
+      if (!preserveAlpha) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, out.width, out.height);
+      } else {
+        ctx.clearRect(0, 0, out.width, out.height);
+      }
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(
@@ -219,7 +231,42 @@ export async function compressCanvasToTargetKb(
   };
 
   const targetBytes = Math.max(8, config.targetKb) * 1024;
-  const mime = config.format;
+
+  // Lossless PNG mode: preserves RGBA alpha channel; if targetKb enabled, scales dimensions smoothly to fit
+  if (mime === 'image/png') {
+    if (!config.enabled) {
+      const baseCanvas = renderScaled(1);
+      const blob = await canvasToBlob(baseCanvas, mime);
+      return {
+        blob,
+        bytes: blob.size,
+        quality: 1,
+        width: baseCanvas.width,
+        height: baseCanvas.height,
+        hitTarget: true,
+      };
+    }
+
+    const allowDownscale = config.specId === 'original' || config.specId === 'custom';
+    let scale = 1;
+    let lastOut: CompressedOutput | null = null;
+    const steps = allowDownscale ? 7 : 1;
+    for (let i = 0; i < steps; i += 1) {
+      const c = renderScaled(scale);
+      const blob = await canvasToBlob(c, mime);
+      lastOut = {
+        blob,
+        bytes: blob.size,
+        quality: 1,
+        width: c.width,
+        height: c.height,
+        hitTarget: blob.size <= targetBytes,
+      };
+      if (lastOut.hitTarget) return lastOut;
+      scale *= 0.78;
+    }
+    return lastOut!;
+  }
 
   if (!config.enabled) {
     const baseCanvas = renderScaled(1);
@@ -234,19 +281,35 @@ export async function compressCanvasToTargetKb(
     };
   }
 
-  let scale = 1;
-  let lastResult: CompressedOutput | null = null;
-
-  // If a fixed ID photo pixel spec is selected, avoid shrinking its pixel dimensions unless impossible
   const allowDownscale = config.specId === 'original' || config.specId === 'custom';
-  const maxScaleSteps = allowDownscale ? 5 : 1;
+
+  // Smart initial cap for multi-megapixel camera photos (e.g. 4032x3024 -> 2200px max edge when targeting <= 300KB)
+  // Prevents crushing 12MP text down to muddy Q14% JPEG when 1800px at Q80% is vastly sharper!
+  let scale = 1;
+  const maxDim = Math.max(dims.width, dims.height);
+  if (allowDownscale && config.targetKb <= 300 && maxDim > 2200) {
+    scale = 2200 / maxDim;
+  }
+
+  let lastResult: CompressedOutput | null = null;
+  const maxScaleSteps = allowDownscale ? 6 : 1;
 
   for (let step = 0; step < maxScaleSteps; step += 1) {
     const workingCanvas = renderScaled(scale);
-    const solved = await solveTargetQuality(targetBytes, async (quality) => {
-      const blob = await canvasToBlob(workingCanvas, mime, quality);
-      return { payload: blob, bytes: blob.size };
-    });
+    const isFinalStep = step === maxScaleSteps - 1;
+    // Keep perceptual quality >= 0.58 while dimensions are still large (> 1050px); only drop down to 0.08 on final step or fixed pixel spec
+    const canStillShrinkCrisply =
+      allowDownscale && !isFinalStep && Math.max(workingCanvas.width, workingCanvas.height) > 1050;
+    const stepMinQ = canStillShrinkCrisply ? 0.58 : 0.08;
+
+    const solved = await solveTargetQuality(
+      targetBytes,
+      async (quality) => {
+        const blob = await canvasToBlob(workingCanvas, mime, quality);
+        return { payload: blob, bytes: blob.size };
+      },
+      { minQuality: stepMinQ, maxQuality: 0.94 }
+    );
 
     lastResult = {
       blob: solved.payload,
@@ -261,7 +324,7 @@ export async function compressCanvasToTargetKb(
       return lastResult;
     }
 
-    scale *= 0.82;
+    scale *= 0.8;
   }
 
   return lastResult!;

@@ -6,18 +6,27 @@ export interface WatermarkStamp {
   angleDeg: number;
   text: string;
   secondary?: boolean;
+  fontPxOverride?: number;
 }
 
 export function buildWatermarkText(config: WatermarkConfig): string {
   const purpose = config.purpose.trim() || '指定业务核验';
-  const base = (config.templateText || '仅供 {purpose} 使用，他用无效').replace(
-    /\{purpose\}/g,
-    purpose
-  );
+  const tpl = config.templateText?.trim() || '仅供 {purpose} 使用，他用无效';
+  const base = tpl.includes('{purpose}')
+    ? tpl.replace(/\{purpose\}/g, purpose)
+    : `${tpl} ${purpose}`.trim();
   if (config.includeDate && config.expiryDate.trim()) {
     return `${base} · 有效期至 ${config.expiryDate.trim()}`;
   }
   return base;
+}
+
+function estimateTextWidthPx(text: string, fontPx: number): number {
+  let units = 0;
+  for (const ch of text) {
+    units += ch.charCodeAt(0) > 255 ? 1.02 : 0.56;
+  }
+  return Math.max(fontPx * 4, units * fontPx);
 }
 
 export function computeWatermarkStamps(
@@ -30,29 +39,57 @@ export function computeWatermarkStamps(
   const text = buildWatermarkText(config);
   const density = Math.min(5, Math.max(1, config.density));
   const scale = Math.max(0.6, Math.min(width, height) / 680);
-  const fontPx = Math.max(12, config.fontSize * scale);
+  const baseFontPx = Math.max(12, config.fontSize * scale);
 
   if (config.pattern === 'border') {
-    const padX = Math.max(24, width * 0.05);
-    const padY = Math.max(22, height * 0.065);
+    const padX = Math.max(24, width * 0.048);
+    const padY = Math.max(22, height * 0.058);
+    const usableW = Math.max(80, width - padX * 2);
+    const usableH = Math.max(80, height - padY * 2);
+
+    // Auto-clamp border font size so at least 1 complete stamp fits cleanly inside top/bottom and left/right edges without clipping or overlapping
+    const unitWidthAt1Px = estimateTextWidthPx(text, 1);
+    const maxFontHoriz = (usableW * 0.92) / unitWidthAt1Px;
+    const maxFontVert = (usableH * 0.84) / unitWidthAt1Px;
+    const borderFontPx = Math.max(10, Math.min(baseFontPx, maxFontHoriz, maxFontVert));
+    const stampW = estimateTextWidthPx(text, borderFontPx);
+
+    const maxNonOverlappingCols = Math.max(1, Math.floor(usableW / (stampW * 1.12)));
+    const cols = Math.min(Math.max(1, density), maxNonOverlappingCols);
+
+    const maxNonOverlappingRows = Math.max(1, Math.floor((usableH * 0.86) / (stampW * 1.12)));
+    const sideRows = Math.min(Math.max(1, Math.ceil(density / 2)), maxNonOverlappingRows);
+
     const stamps: WatermarkStamp[] = [];
-    const cols = Math.max(2, density);
+    const minCenterX = padX + stampW / 2;
+    const maxCenterX = width - padX - stampW / 2;
+
     for (let i = 0; i < cols; i += 1) {
-      const ratio = cols === 1 ? 0.5 : i / (cols - 1);
-      const x = padX + ratio * (width - padX * 2);
-      stamps.push({ x, y: padY, angleDeg: 0, text });
-      stamps.push({ x, y: height - padY, angleDeg: 0, text });
+      const x =
+        cols === 1 || maxCenterX <= minCenterX
+          ? width / 2
+          : minCenterX + (i / (cols - 1)) * (maxCenterX - minCenterX);
+      stamps.push({ x, y: padY, angleDeg: 0, text, fontPxOverride: borderFontPx });
+      stamps.push({ x, y: height - padY, angleDeg: 0, text, fontPxOverride: borderFontPx });
     }
-    stamps.push({ x: padX, y: height / 2, angleDeg: -90, text });
-    stamps.push({ x: width - padX, y: height / 2, angleDeg: 90, text });
+
+    const minCenterY = padY * 1.8 + stampW / 2;
+    const maxCenterY = height - padY * 1.8 - stampW / 2;
+    for (let j = 0; j < sideRows; j += 1) {
+      const y =
+        sideRows === 1 || maxCenterY <= minCenterY
+          ? height / 2
+          : minCenterY + (j / (sideRows - 1)) * (maxCenterY - minCenterY);
+      stamps.push({ x: padX, y, angleDeg: -90, text, fontPxOverride: borderFontPx });
+      stamps.push({ x: width - padX, y, angleDeg: 90, text, fontPxOverride: borderFontPx });
+    }
     return stamps;
   }
 
-  // Approximate rendered width of CJK + ASCII characters
-  const approxTextWidth = Math.max(fontPx * 8, text.length * fontPx * 0.72);
-  const spacingFactor = 1.65 - (density - 1) * 0.16; // density 1 -> 1.65x, density 5 -> 1.01x
-  const stepX = Math.max(110, approxTextWidth * spacingFactor);
-  const stepY = Math.max(54, fontPx * (4.8 - density * 0.52));
+  const approxTextWidth = estimateTextWidthPx(text, baseFontPx);
+  const spacingFactor = 1.55 - (density - 1) * 0.12;
+  const stepX = Math.max(120, approxTextWidth * spacingFactor);
+  const stepY = Math.max(54, baseFontPx * (4.8 - density * 0.52));
 
   const diag = Math.hypot(width, height);
   const half = diag * 0.72;
@@ -71,7 +108,12 @@ export function computeWatermarkStamps(
       for (let lx = -half + rowOffset; lx <= half; lx += stepX) {
         const x = cx + lx * cos - ly * sin;
         const y = cy + lx * sin + ly * cos;
-        if (x >= -approxTextWidth * 0.5 && x <= width + approxTextWidth * 0.5 && y >= -stepY && y <= height + stepY) {
+        if (
+          x >= -approxTextWidth * 0.5 &&
+          x <= width + approxTextWidth * 0.5 &&
+          y >= -stepY &&
+          y <= height + stepY
+        ) {
           results.push({ x, y, angleDeg, text, secondary });
         }
       }
@@ -105,14 +147,20 @@ export function renderWatermarkLayer(
   if (stamps.length === 0) return;
 
   const scale = Math.max(0.6, Math.min(width, height) / 680);
-  const fontPx = Math.max(12, Math.round(config.fontSize * scale));
+  const defaultFontPx = Math.max(12, Math.round(config.fontSize * scale));
 
   ctx.save();
-  ctx.font = `600 ${fontPx}px -apple-system, "SF Pro Display", "PingFang SC", "Microsoft YaHei", sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
+  let currentFontPx = -1;
   for (const stamp of stamps) {
+    const fontPx = Math.round(stamp.fontPxOverride ?? defaultFontPx);
+    if (fontPx !== currentFontPx) {
+      ctx.font = `600 ${fontPx}px -apple-system, "SF Pro Display", "PingFang SC", "Microsoft YaHei", sans-serif`;
+      currentFontPx = fontPx;
+    }
+
     ctx.save();
     ctx.translate(stamp.x, stamp.y);
     ctx.rotate((stamp.angleDeg * Math.PI) / 180);
@@ -120,7 +168,6 @@ export function renderWatermarkLayer(
     const alpha = stamp.secondary ? config.opacity * 0.62 : config.opacity;
 
     if (config.dualTone) {
-      // Soft light backing makes watermark legible over dark hair/portraits and harder to strip
       ctx.globalAlpha = Math.min(0.85, alpha * 0.72);
       ctx.lineWidth = Math.max(1.5, fontPx * 0.11);
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';

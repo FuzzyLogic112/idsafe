@@ -1,6 +1,6 @@
 {
   "name": "idsafe",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "证照盾 · IDSafe — 100% 本地离线、零上传的多端证件防盗水印、EXIF/GPS 隐私清零、局部打码、1:1 A4 拼版与目标 KB 精确压缩工作台",

@@ -60,7 +60,7 @@ export function ExifAuditTable({ findings, verifiedStripped }: ExifAuditTablePro
           const badge = SEVERITY_BADGE[info.getValue()];
           return (
             <span
-              className="inline-flex items-center whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-semibold"
+              className="inline-flex items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold"
               style={{
                 background: badge.bg,
                 borderColor: badge.border,
@@ -75,12 +75,12 @@ export function ExifAuditTable({ findings, verifiedStripped }: ExifAuditTablePro
       columnHelper.accessor('label', {
         header: '隐藏元数据字段与处置说明',
         cell: (info) => (
-          <div className="min-w-[180px]">
-            <div className="flex items-center gap-1.5">
+          <div className="min-w-[155px] max-w-[235px]">
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
               <span className="text-xs font-semibold text-[var(--ink-1)]">
                 {info.getValue()}
               </span>
-              <span className="font-mono text-[10.5px] text-[var(--ink-3)]">
+              <span className="font-mono text-[10px] text-[var(--ink-3)]">
                 {info.row.original.tag}
               </span>
             </div>
@@ -93,7 +93,10 @@ export function ExifAuditTable({ findings, verifiedStripped }: ExifAuditTablePro
       columnHelper.accessor('value', {
         header: '原图检出值',
         cell: (info) => (
-          <span className="block max-w-[190px] truncate font-mono text-xs text-[var(--ink-2)]">
+          <span
+            title={info.getValue()}
+            className="block max-w-[150px] truncate font-mono text-[11.5px] text-[var(--ink-2)]"
+          >
             {info.getValue()}
           </span>
         ),
@@ -102,9 +105,9 @@ export function ExifAuditTable({ findings, verifiedStripped }: ExifAuditTablePro
         id: 'actionStatus',
         header: '导出结果',
         cell: () => (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[var(--ok-border)] bg-[var(--ok-bg)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--ok-ink)]">
+          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[var(--ok-border)] bg-[var(--ok-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--ok-ink)]">
             <CheckCircle2 className="h-3 w-3 shrink-0" />
-            {verifiedStripped ? '已验 0 残留' : '导出物理剥离'}
+            {verifiedStripped ? '已验 0 残留' : '物理剥离'}
           </span>
         ),
       }),
@@ -140,7 +143,7 @@ export function ExifAuditTable({ findings, verifiedStripped }: ExifAuditTablePro
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {(
             [
               { id: 'all', label: `全部 (${findings.length})` },
@@ -183,14 +186,14 @@ export function ExifAuditTable({ findings, verifiedStripped }: ExifAuditTablePro
             type="text"
             value={globalFilter}
             onChange={(e) => setGlobalFilter(e.target.value)}
-            placeholder="筛选 GPS / 机型 / 序列号..."
+            placeholder="筛选 GPS / 机型 / 备注..."
             className="ice-well h-8 w-full rounded-full pl-8 pr-3 text-xs text-[var(--ink-1)] placeholder:text-[var(--ink-3)]"
           />
         </div>
       </div>
 
       <div className="overflow-x-auto rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-pill)]">
-        <table className="w-full min-w-[540px] border-collapse text-left">
+        <table className="w-full min-w-[520px] border-collapse text-left">
           <thead>
             {table.getHeaderGroups().map((hg) => (
               <tr
@@ -198,7 +201,7 @@ export function ExifAuditTable({ findings, verifiedStripped }: ExifAuditTablePro
                 className="border-b border-[var(--glass-border)] text-[11px] font-semibold text-[var(--ink-3)]"
               >
                 {hg.headers.map((header) => (
-                  <th key={header.id} className="px-3.5 py-2.5">
+                  <th key={header.id} className="whitespace-nowrap px-2.5 py-2.5">
                     {header.column.getCanSort() ? (
                       <button
                         type="button"
@@ -223,7 +226,7 @@ export function ExifAuditTable({ findings, verifiedStripped }: ExifAuditTablePro
                 className="transition-colors hover:bg-[var(--brand-soft)]/50"
               >
                 {row.getVisibleCells().map((cell) => (
-                  <td key={cell.id} className="px-3.5 py-2.5 align-middle">
+                  <td key={cell.id} className="px-2.5 py-2.5 align-middle">
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
                   </td>
                 ))}
@@ -236,7 +239,7 @@ export function ExifAuditTable({ findings, verifiedStripped }: ExifAuditTablePro
       <div className="flex items-center gap-2 rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-ink)]">
         <ShieldAlert className="h-4 w-4 shrink-0" />
         <span>
-          原图包含敏感拍摄定位或硬件指纹；通过下方任意导出按钮生成的文件均经过像素级重绘并自动复检 0 残留。
+          原图包含敏感拍摄定位、硬件指纹或隐藏备注；通过右侧任意导出按钮生成的文件均经过像素级重绘并自动复检 0 残留。
         </span>
       </div>
     </div>

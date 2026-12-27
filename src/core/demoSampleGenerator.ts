@@ -265,6 +265,8 @@ export function createFictionalDemoPair(): DocItem[] {
       mimeType: 'image/png',
       width: front.width,
       height: front.height,
+      rotation: 0,
+      crop: null,
       exifFindings: createDemoExifFindings('front'),
       redactions: [
         {
@@ -289,6 +291,8 @@ export function createFictionalDemoPair(): DocItem[] {
       mimeType: 'image/png',
       width: back.width,
       height: back.height,
+      rotation: 0,
+      crop: null,
       exifFindings: createDemoExifFindings('back'),
       redactions: [],
       isDemo: true,

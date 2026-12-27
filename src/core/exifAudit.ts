@@ -33,6 +33,30 @@ const KNOWN_TAGS: Record<string, TagMeta> = {
     severity: 'high',
     recommendation: '暴露精确出行时间，导出时自动清空',
   },
+  City: {
+    label: 'IPTC 城市位置',
+    category: '位置隐私',
+    severity: 'high',
+    recommendation: '暴露拍摄所在城市，导出时自动物理剥离',
+  },
+  ProvinceState: {
+    label: 'IPTC 省份/州',
+    category: '位置隐私',
+    severity: 'high',
+    recommendation: '暴露拍摄所在行政区，导出时自动物理剥离',
+  },
+  Country: {
+    label: 'IPTC 国家/地区',
+    category: '位置隐私',
+    severity: 'medium',
+    recommendation: '暴露地理归属元数据，导出时清除',
+  },
+  Sublocation: {
+    label: 'IPTC 详细街道位置',
+    category: '位置隐私',
+    severity: 'high',
+    recommendation: '包含详细地点描述，导出时彻底清除',
+  },
   Make: {
     label: '拍摄设备品牌',
     category: '设备指纹',
@@ -44,6 +68,12 @@ const KNOWN_TAGS: Record<string, TagMeta> = {
     category: '设备指纹',
     severity: 'medium',
     recommendation: '暴露具体手机机型指纹，导出时自动清除',
+  },
+  UniqueCameraModel: {
+    label: '唯一相机型号标识',
+    category: '设备指纹',
+    severity: 'medium',
+    recommendation: '暴露硬件详细版本，导出时自动清除',
   },
   LensModel: {
     label: '镜头型号信息',
@@ -58,7 +88,13 @@ const KNOWN_TAGS: Record<string, TagMeta> = {
     recommendation: '高危硬件唯一标识，必须彻底抹除',
   },
   BodySerialNumber: {
-    label: '机身序列号',
+    label: '机身唯一序列号',
+    category: '设备指纹',
+    severity: 'high',
+    recommendation: '高危硬件唯一标识，必须彻底抹除',
+  },
+  LensSerialNumber: {
+    label: '镜头唯一序列号',
     category: '设备指纹',
     severity: 'high',
     recommendation: '高危硬件唯一标识，必须彻底抹除',
@@ -69,17 +105,71 @@ const KNOWN_TAGS: Record<string, TagMeta> = {
     severity: 'medium',
     recommendation: '暴露操作系统版本或修图痕迹，导出时清空',
   },
+  CreatorTool: {
+    label: 'XMP 创作软件工具',
+    category: '设备指纹',
+    severity: 'medium',
+    recommendation: '暴露处理工具版本信息，导出时清空',
+  },
   HostComputer: {
     label: '宿主机设备名',
     category: '设备指纹',
-    severity: 'medium',
-    recommendation: '可能包含个人姓名或设备名，导出时清空',
+    severity: 'high',
+    recommendation: '常包含个人真实姓名（如 XX 的 iPhone），必须清除',
   },
   Artist: {
     label: '作者 / 持有人署名',
     category: '时间与作者',
     severity: 'high',
     recommendation: '直接含真实姓名或账号，导出时彻底清除',
+  },
+  OwnerName: {
+    label: '设备持有人姓名',
+    category: '时间与作者',
+    severity: 'high',
+    recommendation: '直接含设备机主姓名，导出时彻底清除',
+  },
+  CameraOwnerName: {
+    label: '相机机主姓名',
+    category: '时间与作者',
+    severity: 'high',
+    recommendation: '直接含相机登记姓名，导出时彻底清除',
+  },
+  XPAuthor: {
+    label: 'Windows 作者属性',
+    category: '时间与作者',
+    severity: 'high',
+    recommendation: '包含文档创建者署名，导出时彻底清除',
+  },
+  Byline: {
+    label: 'IPTC 作者署名',
+    category: '时间与作者',
+    severity: 'high',
+    recommendation: '包含摄影师/持有人署名，导出时彻底清除',
+  },
+  ImageDescription: {
+    label: '图像描述备注',
+    category: '时间与作者',
+    severity: 'high',
+    recommendation: '可能含证件用途或隐私文字说明，导出时清除',
+  },
+  UserComment: {
+    label: 'EXIF 用户隐藏备注',
+    category: '时间与作者',
+    severity: 'high',
+    recommendation: '可能含房间号、证件备注或机密注释，导出时清除',
+  },
+  userComment: {
+    label: 'EXIF 用户隐藏备注',
+    category: '时间与作者',
+    severity: 'high',
+    recommendation: '可能含房间号、证件备注或机密注释，导出时清除',
+  },
+  XPComment: {
+    label: 'Windows 图像批注',
+    category: '时间与作者',
+    severity: 'high',
+    recommendation: '可能含人工备注信息，导出时清除',
   },
   Copyright: {
     label: '版权署名字段',
@@ -131,7 +221,46 @@ const KNOWN_TAGS: Record<string, TagMeta> = {
   },
 };
 
+const TEXT_BUFFER_TAGS = new Set([
+  'UserComment',
+  'userComment',
+  'XPComment',
+  'XPAuthor',
+  'XPTitle',
+  'XPSubject',
+  'ImageDescription',
+]);
+
+function decodeExifByteBuffer(bytes: Uint8Array): string {
+  if (bytes.length === 0) return '';
+  let payload = bytes;
+  // EXIF UserComment starts with 8-byte character code prefix such as "ASCII\0\0\0" or "UNICODE\0"
+  if (payload.length > 8) {
+    const header = new TextDecoder('ascii', { fatal: false }).decode(payload.subarray(0, 8));
+    if (header.startsWith('ASCII')) {
+      payload = payload.subarray(8);
+    } else if (header.startsWith('UNICODE')) {
+      return new TextDecoder('utf-16le', { fatal: false })
+        .decode(payload.subarray(8))
+        .replace(/\0+/g, '')
+        .trim();
+    }
+  }
+  const utf8 = new TextDecoder('utf-8', { fatal: false })
+    .decode(payload)
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]+/g, '')
+    .trim();
+  return utf8.slice(0, 80);
+}
+
 function formatExifValue(key: string, val: unknown): string {
+  if (val instanceof Uint8Array || ArrayBuffer.isView(val)) {
+    const view =
+      val instanceof Uint8Array
+        ? val
+        : new Uint8Array(val.buffer, val.byteOffset, val.byteLength);
+    return decodeExifByteBuffer(view);
+  }
   if (val instanceof Date) {
     return val.toISOString().replace('T', ' ').slice(0, 19);
   }
@@ -176,10 +305,25 @@ export function classifyExifMap(raw: Record<string, unknown> | null | undefined)
   const findings: ExifFinding[] = [];
   const seen = new Set<string>();
 
+  const hasNormalizedLat = typeof raw.latitude === 'number';
+  const hasNormalizedLon = typeof raw.longitude === 'number';
+  const redundantGpsKeys = new Set<string>([
+    'GPSVersionID',
+    'GPSAltitudeRef',
+    ...(hasNormalizedLat ? ['GPSLatitude', 'GPSLatitudeRef'] : []),
+    ...(hasNormalizedLon ? ['GPSLongitude', 'GPSLongitudeRef'] : []),
+  ]);
+
   for (const [key, value] of Object.entries(raw)) {
     if (value === null || value === undefined || value === '') continue;
-    if (value instanceof Uint8Array || ArrayBuffer.isView(value)) continue;
+    if (redundantGpsKeys.has(key)) continue;
+
+    const isBuffer = value instanceof Uint8Array || ArrayBuffer.isView(value);
+    if (isBuffer && !TEXT_BUFFER_TAGS.has(key)) continue;
     if (seen.has(key)) continue;
+
+    const formatted = formatExifValue(key, value);
+    if (!formatted) continue;
 
     const known = KNOWN_TAGS[key];
     if (known) {
@@ -189,7 +333,7 @@ export function classifyExifMap(raw: Record<string, unknown> | null | undefined)
         tag: key,
         label: known.label,
         category: known.category,
-        value: formatExifValue(key, value),
+        value: formatted,
         severity: known.severity,
         recommendation: known.recommendation,
         status: 'detected',
@@ -199,23 +343,23 @@ export function classifyExifMap(raw: Record<string, unknown> | null | undefined)
       findings.push({
         id: `exif-${key}`,
         tag: key,
-        label: `GPS 字段 (${key})`,
+        label: `GPS 定位字段 (${key})`,
         category: '位置隐私',
         severity: 'high',
-        value: formatExifValue(key, value),
+        value: formatted,
         recommendation: '包含定位关联数据，导出时自动物理抹除',
         status: 'detected',
       });
-    } else if (/serial|owner|author|camera|device/i.test(key)) {
+    } else if (/serial|owner|author|camera|device|comment|description/i.test(key)) {
       seen.add(key);
       findings.push({
         id: `exif-${key}`,
         tag: key,
-        label: `设备/署名 (${key})`,
+        label: `设备/备注元数据 (${key})`,
         category: '设备指纹',
-        severity: 'medium',
-        value: formatExifValue(key, value),
-        recommendation: '可能泄露持有人或设备信息，导出时抹除',
+        severity: /serial|owner|author|comment/i.test(key) ? 'high' : 'medium',
+        value: formatted,
+        recommendation: '可能泄露持有人、备注或硬件信息，导出时抹除',
         status: 'detected',
       });
     }
@@ -234,6 +378,7 @@ export async function inspectImageExif(
       gps: true,
       iptc: true,
       xmp: true,
+      userComment: true,
     });
     return classifyExifMap(parsed as Record<string, unknown> | undefined);
   } catch {
@@ -251,11 +396,11 @@ export async function verifyOutputZeroExif(
       gps: true,
       iptc: true,
       xmp: true,
+      userComment: true,
     });
     if (!parsed || typeof parsed !== 'object') {
       return { clean: true, remainingCount: 0 };
     }
-    // PNG structural header fields (IHDR/sRGB/pHYs) are required pixel geometry, not EXIF/privacy metadata.
     const findings = classifyExifMap(parsed as Record<string, unknown>);
     return { clean: findings.length === 0, remainingCount: findings.length };
   } catch {

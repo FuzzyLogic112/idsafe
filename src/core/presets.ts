@@ -1,4 +1,5 @@
 import type {
+  A4CardPhysicalSpec,
   A4Config,
   CompressConfig,
   CompressSpec,
@@ -129,11 +130,48 @@ export const WATERMARK_PRESETS: WatermarkPreset[] = [
   },
 ];
 
+export const WATERMARK_SENTENCE_TEMPLATES = [
+  { id: 'standard', label: '标准防盗句式', template: '仅供 {purpose} 使用，他用无效' },
+  { id: 'copy-invalid', label: '防二次复印句式', template: '仅限 {purpose} 核验，再次复印无效' },
+  { id: 'archive-only', label: '人事/政务留档', template: '仅供 {purpose} 归档留存，涂改或挪用无效' },
+  { id: 'freeform', label: '纯自定义原样输出', template: '{purpose}' },
+];
+
+export const A4_PHYSICAL_SPECS: Array<{
+  id: A4CardPhysicalSpec;
+  label: string;
+  sublabel: string;
+  widthMm: number;
+  heightMm: number;
+}> = [
+  {
+    id: 'id1-85x54',
+    label: '二代身份证 / 银行卡 / 社保卡',
+    sublabel: 'ISO ID-1 · 85.6 × 54.0 mm',
+    widthMm: 85.6,
+    heightMm: 54.0,
+  },
+  {
+    id: 'driver-88x60',
+    label: '驾驶证 / 行驶证主页',
+    sublabel: '国标证芯 · 88.0 × 60.0 mm',
+    widthMm: 88.0,
+    heightMm: 60.0,
+  },
+  {
+    id: 'passport-125x88',
+    label: '护照资料页 / 港澳台通行证本式',
+    sublabel: 'ISO ID-3 · 125.0 × 88.0 mm',
+    widthMm: 125.0,
+    heightMm: 88.0,
+  },
+];
+
 export const COMPRESS_SPECS: CompressSpec[] = [
   {
     id: 'original',
     label: '保持原图比例',
-    sublabel: '不裁切，仅智能压体积',
+    sublabel: '不裁切，智能保清晰度压体积',
     width: null,
     height: null,
     recommendedKb: 200,
@@ -283,6 +321,8 @@ export const DEFAULT_COMPRESS_CONFIG: CompressConfig = {
 
 export const DEFAULT_A4_CONFIG: A4Config = {
   layout: 'id-pair',
+  cardSpec: 'id1-85x54',
+  autoRotatePortrait: true,
   grayscalePhotocopy: false,
   showCutGuides: true,
   showFooterNote: true,
