@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Production web output
+dist/
+dist-ssr/
+
+# Local test & preview artifacts
+coverage/
+.vitest/
+*.tsbuildinfo
+
+# Tauri & Rust build output
+src-tauri/target/
+src-tauri/gen/
+
+# Android Gradle & local SDK artifacts
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+android/capacitor-cordova-android-plugins/
+android/app/src/main/assets/public/
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# Editor & OS
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.log

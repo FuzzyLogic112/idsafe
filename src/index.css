@@ -1,0 +1,688 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   证照盾 · IDSafe — Apple Flagship Ice-Mist Optical Design System
+   6 Curated Material Presets + Hardware-Grade Tactile Micro-Interactions
+   ========================================================================== */
+
+:root,
+[data-preset="glacier-frost"] {
+  --mode: light;
+  --bg-canvas: #ebf1f8;
+  --mist-base: linear-gradient(142deg, #f5faff 0%, #eaf2fb 48%, #eef6f8 100%);
+  --mist-1: rgba(114, 188, 255, 0.34);
+  --mist-2: rgba(154, 232, 246, 0.30);
+  --mist-3: rgba(190, 206, 255, 0.24);
+
+  --ink-1: #121824;
+  --ink-2: #465468;
+  --ink-3: #77859a;
+
+  --brand: #0071e3;
+  --brand-soft: color-mix(in srgb, var(--brand) 12%, transparent);
+  --brand-soft-strong: color-mix(in srgb, var(--brand) 20%, transparent);
+  --brand-ink: color-mix(in srgb, var(--brand) 88%, #002b5c);
+
+  --glass-card: rgba(255, 255, 255, 0.66);
+  --glass-card-strong: rgba(255, 255, 255, 0.95);
+  --glass-pill: rgba(255, 255, 255, 0.62);
+  --glass-well: rgba(235, 243, 252, 0.62);
+  --glass-border: rgba(15, 38, 72, 0.088);
+  --glass-border-strong: rgba(15, 38, 72, 0.16);
+  --glass-rim:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.48),
+    inset 0 -1px 0 rgba(120, 150, 190, 0.14);
+  --glass-sheen: linear-gradient(
+    148deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(255, 255, 255, 0.14) 44%,
+    rgba(216, 236, 255, 0.24) 100%
+  );
+  --frost-grain: 0.032;
+
+  --shadow-card:
+    0 1px 2px rgba(15, 36, 68, 0.045),
+    0 10px 26px -8px rgba(15, 42, 82, 0.08),
+    0 22px 46px -18px rgba(15, 48, 92, 0.095);
+  --shadow-popover:
+    0 28px 68px -12px rgba(12, 30, 58, 0.24),
+    0 4px 16px rgba(12, 30, 58, 0.08);
+
+  --danger-bg: rgba(255, 59, 48, 0.11);
+  --danger-border: rgba(255, 59, 48, 0.24);
+  --danger-ink: #c81020;
+
+  --warn-bg: rgba(255, 149, 0, 0.13);
+  --warn-border: rgba(255, 149, 0, 0.28);
+  --warn-ink: #a84a00;
+
+  --ok-bg: rgba(52, 199, 89, 0.13);
+  --ok-border: rgba(52, 199, 89, 0.28);
+  --ok-ink: #177b31;
+}
+
+[data-preset="obsidian-titanium"] {
+  --mode: dark;
+  --bg-canvas: #0b0f17;
+  --mist-base: linear-gradient(146deg, #111827 0%, #0b0f17 55%, #0f1624 100%);
+  --mist-1: rgba(56, 148, 255, 0.20);
+  --mist-2: rgba(94, 210, 240, 0.13);
+  --mist-3: rgba(148, 163, 184, 0.12);
+
+  --ink-1: #f2f5fa;
+  --ink-2: #a9b5c9;
+  --ink-3: #758399;
+
+  --brand: #2997ff;
+  --brand-soft: color-mix(in srgb, var(--brand) 18%, transparent);
+  --brand-soft-strong: color-mix(in srgb, var(--brand) 28%, transparent);
+  --brand-ink: color-mix(in srgb, var(--brand) 82%, #ffffff);
+
+  --glass-card: rgba(22, 29, 42, 0.68);
+  --glass-card-strong: rgba(24, 32, 46, 0.90);
+  --glass-pill: rgba(34, 44, 62, 0.66);
+  --glass-well: rgba(12, 17, 26, 0.64);
+  --glass-border: rgba(255, 255, 255, 0.10);
+  --glass-border-strong: rgba(255, 255, 255, 0.19);
+  --glass-rim:
+    inset 0 1px 0 rgba(255, 255, 255, 0.17),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.35);
+  --glass-sheen: linear-gradient(
+    148deg,
+    rgba(255, 255, 255, 0.09) 0%,
+    rgba(255, 255, 255, 0.015) 45%,
+    rgba(120, 180, 255, 0.06) 100%
+  );
+  --frost-grain: 0.04;
+
+  --shadow-card:
+    0 2px 6px rgba(0, 0, 0, 0.28),
+    0 18px 42px -12px rgba(0, 0, 0, 0.56);
+  --shadow-popover:
+    0 32px 76px -8px rgba(0, 0, 0, 0.72),
+    0 4px 16px rgba(0, 0, 0, 0.35);
+
+  --danger-bg: rgba(255, 69, 58, 0.18);
+  --danger-border: rgba(255, 69, 58, 0.34);
+  --danger-ink: #ff7b72;
+
+  --warn-bg: rgba(255, 159, 10, 0.18);
+  --warn-border: rgba(255, 159, 10, 0.34);
+  --warn-ink: #ffb340;
+
+  --ok-bg: rgba(48, 209, 88, 0.18);
+  --ok-border: rgba(48, 209, 88, 0.32);
+  --ok-ink: #5ae27c;
+}
+
+[data-preset="celadon-mist"] {
+  --mode: light;
+  --bg-canvas: #ebf4f2;
+  --mist-base: linear-gradient(142deg, #f4fbf9 0%, #e7f3f0 50%, #edf6f3 100%);
+  --mist-1: rgba(94, 212, 198, 0.28);
+  --mist-2: rgba(140, 220, 236, 0.26);
+  --mist-3: rgba(182, 224, 210, 0.22);
+
+  --ink-1: #112220;
+  --ink-2: #415c58;
+  --ink-3: #6e8a85;
+
+  --brand: #0f766e;
+  --brand-soft: color-mix(in srgb, var(--brand) 12%, transparent);
+  --brand-soft-strong: color-mix(in srgb, var(--brand) 20%, transparent);
+  --brand-ink: color-mix(in srgb, var(--brand) 90%, #05332f);
+
+  --glass-card: rgba(255, 255, 255, 0.68);
+  --glass-card-strong: rgba(255, 255, 255, 0.86);
+  --glass-pill: rgba(255, 255, 255, 0.62);
+  --glass-well: rgba(226, 241, 237, 0.62);
+  --glass-border: rgba(14, 62, 56, 0.09);
+  --glass-border-strong: rgba(14, 62, 56, 0.17);
+  --glass-rim:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.48),
+    inset 0 -1px 0 rgba(100, 165, 155, 0.15);
+  --glass-sheen: linear-gradient(
+    148deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(255, 255, 255, 0.14) 44%,
+    rgba(205, 242, 235, 0.24) 100%
+  );
+  --frost-grain: 0.03;
+
+  --shadow-card:
+    0 1px 2px rgba(10, 48, 42, 0.045),
+    0 10px 26px -8px rgba(10, 52, 46, 0.08),
+    0 22px 46px -18px rgba(10, 56, 50, 0.09);
+  --shadow-popover:
+    0 28px 68px -12px rgba(10, 44, 38, 0.22),
+    0 4px 16px rgba(10, 44, 38, 0.08);
+}
+
+[data-preset="desert-titanium"] {
+  --mode: dark;
+  --bg-canvas: #15120f;
+  --mist-base: linear-gradient(148deg, #1f1a15 0%, #14110e 52%, #1a1511 100%);
+  --mist-1: rgba(218, 168, 108, 0.18);
+  --mist-2: rgba(196, 152, 114, 0.13);
+  --mist-3: rgba(140, 124, 108, 0.11);
+
+  --ink-1: #f7f3ed;
+  --ink-2: #c0b4a4;
+  --ink-3: #8c7f70;
+
+  --brand: #d4a36a;
+  --brand-soft: color-mix(in srgb, var(--brand) 18%, transparent);
+  --brand-soft-strong: color-mix(in srgb, var(--brand) 28%, transparent);
+  --brand-ink: color-mix(in srgb, var(--brand) 78%, #ffffff);
+
+  --glass-card: rgba(34, 29, 24, 0.70);
+  --glass-card-strong: rgba(38, 32, 26, 0.92);
+  --glass-pill: rgba(48, 41, 34, 0.68);
+  --glass-well: rgba(20, 17, 14, 0.65);
+  --glass-border: rgba(255, 242, 224, 0.10);
+  --glass-border-strong: rgba(255, 242, 224, 0.20);
+  --glass-rim:
+    inset 0 1px 0 rgba(255, 242, 222, 0.16),
+    inset 0 0 0 1px rgba(255, 242, 222, 0.05),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.42);
+  --glass-sheen: linear-gradient(
+    148deg,
+    rgba(255, 240, 218, 0.09) 0%,
+    rgba(255, 240, 218, 0.015) 45%,
+    rgba(218, 168, 108, 0.07) 100%
+  );
+  --frost-grain: 0.04;
+
+  --shadow-card:
+    0 2px 6px rgba(0, 0, 0, 0.34),
+    0 18px 42px -12px rgba(0, 0, 0, 0.60);
+  --shadow-popover:
+    0 32px 76px -8px rgba(0, 0, 0, 0.76),
+    0 4px 16px rgba(0, 0, 0, 0.38);
+
+  --danger-bg: rgba(255, 69, 58, 0.18);
+  --danger-border: rgba(255, 69, 58, 0.34);
+  --danger-ink: #ff857a;
+  --warn-bg: rgba(255, 179, 64, 0.18);
+  --warn-border: rgba(255, 179, 64, 0.34);
+  --warn-ink: #ffc466;
+  --ok-bg: rgba(52, 199, 89, 0.18);
+  --ok-border: rgba(52, 199, 89, 0.32);
+  --ok-ink: #6ee78e;
+}
+
+[data-preset="polar-night"] {
+  --mode: dark;
+  --bg-canvas: #081320;
+  --mist-base: linear-gradient(148deg, #0e2034 0%, #081320 55%, #0c1b2e 100%);
+  --mist-1: rgba(56, 189, 248, 0.22);
+  --mist-2: rgba(96, 165, 250, 0.16);
+  --mist-3: rgba(125, 211, 252, 0.12);
+
+  --ink-1: #eef6ff;
+  --ink-2: #9db7d2;
+  --ink-3: #6884a3;
+
+  --brand: #38bdf8;
+  --brand-soft: color-mix(in srgb, var(--brand) 18%, transparent);
+  --brand-soft-strong: color-mix(in srgb, var(--brand) 28%, transparent);
+  --brand-ink: color-mix(in srgb, var(--brand) 82%, #ffffff);
+
+  --glass-card: rgba(15, 32, 52, 0.68);
+  --glass-card-strong: rgba(16, 36, 58, 0.90);
+  --glass-pill: rgba(22, 46, 74, 0.68);
+  --glass-well: rgba(8, 19, 32, 0.66);
+  --glass-border: rgba(186, 230, 253, 0.12);
+  --glass-border-strong: rgba(186, 230, 253, 0.22);
+  --glass-rim:
+    inset 0 1px 0 rgba(210, 240, 255, 0.18),
+    inset 0 0 0 1px rgba(210, 240, 255, 0.05),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.42);
+  --glass-sheen: linear-gradient(
+    148deg,
+    rgba(200, 235, 255, 0.10) 0%,
+    rgba(200, 235, 255, 0.015) 45%,
+    rgba(56, 189, 248, 0.08) 100%
+  );
+  --frost-grain: 0.038;
+
+  --shadow-card:
+    0 2px 6px rgba(0, 8, 18, 0.34),
+    0 18px 42px -12px rgba(0, 8, 18, 0.62);
+  --shadow-popover:
+    0 32px 76px -8px rgba(0, 8, 18, 0.78),
+    0 4px 16px rgba(0, 8, 18, 0.40);
+
+  --danger-bg: rgba(255, 69, 58, 0.18);
+  --danger-border: rgba(255, 69, 58, 0.34);
+  --danger-ink: #ff857a;
+  --warn-bg: rgba(255, 179, 64, 0.18);
+  --warn-border: rgba(255, 179, 64, 0.34);
+  --warn-ink: #ffc466;
+  --ok-bg: rgba(52, 199, 89, 0.18);
+  --ok-border: rgba(52, 199, 89, 0.32);
+  --ok-ink: #6ee78e;
+}
+
+[data-preset="porcelain-ink"] {
+  --mode: light;
+  --bg-canvas: #f5f4f0;
+  --mist-base: linear-gradient(146deg, #faf9f6 0%, #f3f2ed 55%, #f7f6f2 100%);
+  --mist-1: rgba(208, 220, 238, 0.24);
+  --mist-2: rgba(226, 224, 212, 0.24);
+  --mist-3: rgba(196, 212, 234, 0.18);
+
+  --ink-1: #161614;
+  --ink-2: #4b4a44;
+  --ink-3: #7d7b73;
+
+  --brand: #1d4ed8;
+  --brand-soft: color-mix(in srgb, var(--brand) 10%, transparent);
+  --brand-soft-strong: color-mix(in srgb, var(--brand) 18%, transparent);
+  --brand-ink: color-mix(in srgb, var(--brand) 90%, #0b1f5c);
+
+  --glass-card: rgba(255, 255, 253, 0.84);
+  --glass-card-strong: rgba(255, 255, 254, 0.95);
+  --glass-pill: rgba(255, 255, 253, 0.78);
+  --glass-well: rgba(238, 236, 230, 0.65);
+  --glass-border: rgba(24, 24, 20, 0.10);
+  --glass-border-strong: rgba(24, 24, 20, 0.19);
+  --glass-rim:
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.56),
+    inset 0 -1px 0 rgba(120, 118, 108, 0.12);
+  --glass-sheen: linear-gradient(
+    148deg,
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(255, 255, 255, 0.18) 50%,
+    rgba(240, 238, 230, 0.22) 100%
+  );
+  --frost-grain: 0.025;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    margin: 0;
+    color: var(--ink-1);
+    background-color: var(--bg-canvas);
+    font-family:
+      -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+      "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    overflow-x: hidden;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Sculpted Ice-Mist Atmospheric Field */
+.ice-mist-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  background:
+    radial-gradient(62% 52% at 14% 8%, var(--mist-1) 0%, transparent 72%),
+    radial-gradient(54% 48% at 88% 12%, var(--mist-2) 0%, transparent 72%),
+    radial-gradient(58% 54% at 52% 96%, var(--mist-3) 0%, transparent 74%),
+    var(--mist-base);
+}
+
+/* Subtle Optical Frost Grain */
+.ice-frost-grain {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: var(--frost-grain);
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Optical Ice-Glass Surfaces */
+.ice-surface {
+  position: relative;
+  background: var(--glass-card);
+  background-image: var(--glass-sheen);
+  backdrop-filter: blur(28px) saturate(185%);
+  -webkit-backdrop-filter: blur(28px) saturate(185%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-rim), var(--shadow-card);
+}
+
+.ice-popover {
+  background: var(--glass-card-strong);
+  backdrop-filter: blur(34px) saturate(195%);
+  -webkit-backdrop-filter: blur(34px) saturate(195%);
+  border: 1px solid var(--glass-border-strong);
+  box-shadow: var(--glass-rim), var(--shadow-popover);
+}
+
+.ice-well {
+  background: var(--glass-well);
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 2px rgba(15, 35, 65, 0.06);
+}
+
+/* ==========================================================================
+   Apple Flagship Hardware-Grade Tactile Buttons
+   ========================================================================== */
+.btn-apple-primary {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  border: 1px solid color-mix(in srgb, var(--brand) 78%, #ffffff);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--brand) 88%, #ffffff) 0%,
+    var(--brand) 52%,
+    color-mix(in srgb, var(--brand) 90%, #000000) 100%
+  );
+  color: #ffffff;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.44),
+    0 1px 2px rgba(0, 0, 0, 0.09),
+    0 8px 20px -6px color-mix(in srgb, var(--brand) 56%, transparent);
+  transition:
+    transform 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.btn-apple-primary:hover:not(:disabled) {
+  filter: brightness(1.05);
+  transform: translateY(-0.5px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.52),
+    0 2px 4px rgba(0, 0, 0, 0.1),
+    0 12px 26px -6px color-mix(in srgb, var(--brand) 64%, transparent);
+}
+
+.btn-apple-primary:active:not(:disabled) {
+  transform: scale(0.97) translateY(0.5px);
+  filter: brightness(0.97);
+}
+
+.btn-apple-primary:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.btn-apple-glass {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  background: var(--glass-pill);
+  backdrop-filter: blur(20px) saturate(175%);
+  -webkit-backdrop-filter: blur(20px) saturate(175%);
+  color: var(--ink-1);
+  border: 1px solid var(--glass-border-strong);
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.58),
+    0 2px 8px -2px rgba(15, 36, 68, 0.08);
+  transition:
+    transform 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.btn-apple-glass:hover:not(:disabled) {
+  transform: translateY(-0.5px);
+  border-color: color-mix(in srgb, var(--brand) 38%, var(--glass-border-strong));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    0 6px 16px -4px rgba(15, 36, 68, 0.12);
+}
+
+.btn-apple-glass:active:not(:disabled) {
+  transform: scale(0.97) translateY(0.5px);
+}
+
+.btn-apple-glass:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.btn-apple-subtle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  background: transparent;
+  color: var(--ink-2);
+  border: 1px solid transparent;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    transform 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.btn-apple-subtle:hover:not(:disabled) {
+  background: var(--brand-soft);
+  color: var(--ink-1);
+}
+
+.btn-apple-subtle:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Tactile Precision Ice Slider */
+.ice-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--glass-border-strong);
+  outline: none;
+  cursor: pointer;
+}
+
+.ice-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 2px solid var(--brand);
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ice-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+}
+
+.ice-slider::-webkit-slider-thumb:active {
+  transform: scale(0.94);
+}
+
+.ice-slider::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 2px solid var(--brand);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+
+/* Focus rings */
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/* Custom Styling for react-day-picker v9 inside Ice-Mist Popover */
+.idsafe-daypicker .rdp-root {
+  --rdp-accent-color: var(--brand);
+  --rdp-accent-background-color: var(--brand-soft);
+  --rdp-day-height: 34px;
+  --rdp-day-width: 34px;
+  --rdp-day_button-height: 32px;
+  --rdp-day_button-width: 32px;
+  --rdp-day_button-border-radius: 10px;
+  color: var(--ink-1);
+  font-size: 13px;
+}
+
+.idsafe-daypicker .rdp-month_caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 600;
+  padding: 2px 4px 10px;
+}
+
+.idsafe-daypicker .rdp-nav {
+  display: flex;
+  gap: 4px;
+}
+
+.idsafe-daypicker .rdp-button_previous,
+.idsafe-daypicker .rdp-button_next {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-pill);
+  color: var(--ink-1);
+  cursor: pointer;
+}
+
+.idsafe-daypicker .rdp-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  margin-bottom: 4px;
+}
+
+.idsafe-daypicker .rdp-weekday {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-3);
+  padding: 4px 0;
+}
+
+.idsafe-daypicker .rdp-week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.idsafe-daypicker .rdp-day_button {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-1);
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 120ms ease, transform 120ms ease;
+}
+
+.idsafe-daypicker .rdp-day_button:hover {
+  background: var(--brand-soft);
+}
+
+.idsafe-daypicker .rdp-selected .rdp-day_button {
+  background: var(--brand);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 4px 12px -2px color-mix(in srgb, var(--brand) 55%, transparent);
+}
+
+.idsafe-daypicker .rdp-today:not(.rdp-selected) .rdp-day_button {
+  box-shadow: inset 0 0 0 1.5px var(--brand);
+  color: var(--brand-ink);
+}
+
+.idsafe-daypicker .rdp-outside .rdp-day_button {
+  color: var(--ink-3);
+  opacity: 0.45;
+}
+
+/* Custom Styling for cmdk Command Palette */
+[cmdk-root] {
+  width: 100%;
+  color: var(--ink-1);
+}
+
+[cmdk-group-heading] {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-3);
+  padding: 10px 12px 6px;
+}
+
+[cmdk-item] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  cursor: pointer;
+  color: var(--ink-1);
+  transition: background-color 110ms ease;
+}
+
+[cmdk-item][data-selected="true"] {
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+}
+
+[cmdk-empty] {
+  padding: 28px 16px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

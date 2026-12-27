@@ -1,0 +1,10 @@
+# Keep GitHub Languages focused on core application TypeScript & CSS
+android/** linguist-vendored
+android/gradlew text eol=lf
+src-tauri/icons/** linguist-vendored
+docs/** linguist-documentation
+public/** linguist-vendored
+scripts/** linguist-documentation
+*.md linguist-documentation
+*.lock linguist-generated
+pnpm-lock.yaml linguist-generated
